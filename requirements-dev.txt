@@ -1,0 +1,5 @@
+# reference implementation (ref_impl/) and benchmarks (bench/)
+-r requirements.txt
+numpy>=1.26
+gguf>=0.10
+requests>=2.31

@@ -1,0 +1,1 @@
+Write a Python LRU cache class with get, put and delete methods, type hints and docstrings, then pytest tests that check the eviction order, updating an existing key, and deleting a missing key.

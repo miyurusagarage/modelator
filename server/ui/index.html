@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>modelator</title>
+<style>
+:root {
+  --bg: #f6f6f3; --panel: #ffffff; --ink: #1b1d1f; --ink2: #5b6066; --ink3: #8a9096; --line: #e3e3de;
+  --accent: #1f6f5c; --accent-ink: #ffffff; --accent-soft: #e3f1ec;
+  --ok: #1f8a4c; --warn: #b26a00; --warn-soft: #fff3df; --err: #b3261e; --err-soft: #fde8e6;
+  --user: #eef0ea; --code: #f1f1ec; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* chart series (validated: categorical slots 1-2, light) and chrome */
+  --s1: #2a78d6; --s2: #eb6834; --grid: #e1e0d9; --axis: #c3c2b7; --muted: #898781;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181a; --panel: #1e2124; --ink: #e8e9ea; --ink2: #a7acb1; --ink3: #7b8187; --line: #2e3236;
+    --accent: #4fb89a; --accent-ink: #0d1412; --accent-soft: #1f3a32;
+    --ok: #4cc77f; --warn: #e0a040; --warn-soft: #3a2e1a; --err: #ef6b62; --err-soft: #3d2120;
+    --user: #25292c; --code: #15171a; --shadow: none;
+    --s1: #3987e5; --s2: #d95926; --grid: #2c2c2a; --axis: #383835; --muted: #898781;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg);
+  display: grid; grid-template-columns: 300px 1fr; grid-template-rows: 100vh; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .45; }
+a { color: var(--accent); }
+
+/* ---------- sidebar */
+aside { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; padding: 18px 18px 28px; }
+.brand { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.brand b { font-size: 19px; letter-spacing: -.01em; }
+.brand span { color: var(--ink3); font-size: 12px; }
+.sub { color: var(--ink2); font-size: 12px; margin-bottom: 14px; }
+aside section { border-top: 1px solid var(--line); padding: 14px 0 4px; }
+h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink3); margin: 0 0 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.row + .row { margin-top: 8px; }
+.grow { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+  font-weight: 600; background: var(--user); color: var(--ink2); white-space: nowrap; }
+.chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+.chip.ready { background: var(--accent-soft); color: var(--ok); }
+.chip.loading { background: var(--warn-soft); color: var(--warn); }
+.chip.loading i { animation: pulse 1s infinite; }
+.chip.error { background: var(--err-soft); color: var(--err); }
+@keyframes pulse { 50% { opacity: .25; } }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
+.btn:hover:not(:disabled) { border-color: var(--ink3); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.danger:hover:not(:disabled) { border-color: var(--err); color: var(--err); }
+.btn.small { padding: 3px 9px; font-size: 12px; }
+select, input[type=number], input[type=text] { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 8px; }
+input[type=text] { width: 100%; }
+.note { color: var(--ink2); font-size: 12px; margin-top: 8px; }
+.note.warn { color: var(--warn); }
+.note.err, .err { color: var(--err); }
+.okc { color: var(--ok); }
+details.log { margin-top: 8px; }
+details.log summary { color: var(--ink3); font-size: 12px; cursor: pointer; }
+pre.out { font: 11px/1.45 var(--mono); background: var(--code); padding: 8px; border-radius: 6px; margin: 6px 0 0;
+  white-space: pre-wrap; word-break: break-all; max-height: 240px; overflow: auto; color: var(--ink2); }
+.progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 10px; }
+.progress div { height: 100%; background: var(--warn); width: 0; transition: width .8s linear; }
+.kv { font-size: 12px; color: var(--ink2); display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin-top: 8px; }
+.kv b { font-weight: 500; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+
+.gpu + .gpu { margin-top: 12px; }
+.gpu .name { font-weight: 600; font-size: 13px; }
+.gpu .nums { font: 12px var(--mono); color: var(--ink2); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 5px; }
+.bar div { height: 100%; background: var(--accent); }
+.others { margin-top: 5px; font-size: 12px; color: var(--warn); }
+
+.modes { display: grid; gap: 6px; }
+.mode { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 10px; }
+.mode:hover:not(:disabled) { border-color: var(--ink3); }
+.mode.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.mode .t { font-weight: 600; }
+.mode .d { color: var(--ink2); font-size: 12px; margin-top: 1px; }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* ---------- main + tabs */
+main { display: grid; grid-template-rows: auto 1fr; min-width: 0; height: 100vh; }
+nav.tabs { display: flex; gap: 2px; padding: 8px 18px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+nav.tabs button { border: 0; background: none; padding: 8px 14px; border-bottom: 2px solid transparent; color: var(--ink2); font-weight: 600; }
+nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+nav.tabs .sp { flex: 1; }
+nav.tabs .hint2 { align-self: center; font-size: 12px; color: var(--ink3); }
+.view { display: none; min-height: 0; }
+.view.on { display: block; overflow-y: auto; }
+#view-chat.on { display: grid; grid-template-rows: 1fr auto; overflow: hidden; }
+.page { max-width: 1060px; margin: 0 auto; padding: 22px 28px 40px; }
+.page h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+.page .lead { color: var(--ink2); margin: 0 0 18px; max-width: 760px; }
+.card { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+.card + .card, .grid2 + .card, .card + .grid2, .tiles + .card, .card + .tiles { margin-top: 14px; }
+.card h3 { margin: 0 0 10px; font-size: 14px; }
+.card h3 small { font-weight: 400; color: var(--ink3); margin-left: 6px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+.actions { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.badge { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; padding: 1px 6px; border-radius: 999px;
+  background: var(--user); color: var(--ink2); vertical-align: 1px; margin-left: 6px; text-transform: uppercase; }
+.badge.live { background: var(--accent-soft); color: var(--ok); }
+.badge.exp { background: var(--warn-soft); color: var(--warn); }
+.badge.na { background: var(--err-soft); color: var(--err); }
+
+/* settings form */
+.set { display: grid; grid-template-columns: minmax(220px, 1fr) 220px; gap: 4px 18px; padding: 10px 0; border-top: 1px solid var(--line); }
+.set:first-of-type { border-top: 0; }
+.set .lab { font-weight: 600; font-size: 13px; }
+.set .help { grid-column: 1 / -1; color: var(--ink2); font-size: 12px; }
+.set .ctl { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.set .ctl input[type=number] { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+.set .ctl select { max-width: 220px; }
+.set .ctl .unit { font-size: 12px; color: var(--ink3); }
+.set .state { grid-column: 1 / -1; font-size: 12px; color: var(--ink3); }
+.set.changed .lab::after { content: " · unsaved"; color: var(--warn); font-weight: 500; font-size: 12px; }
+.set.differs .state { color: var(--warn); }
+.set.disabled { opacity: .6; }
+.set.wide { grid-template-columns: 1fr; }
+.set.wide .ctl { justify-content: stretch; }
+
+/* tests */
+.tlist { display: grid; gap: 0; }
+.trow { display: grid; grid-template-columns: 22px 1fr 110px; gap: 4px 10px; padding: 9px 0; border-top: 1px solid var(--line); align-items: start; }
+.trow:first-child { border-top: 0; }
+.trow .nm { font-weight: 600; font-size: 13px; }
+.trow .ab { color: var(--ink2); font-size: 12px; }
+.trow .res { grid-column: 2 / -1; font-size: 12px; }
+.trow .st { text-align: right; font-size: 12px; font-weight: 600; }
+.st.passed { color: var(--ok); } .st.failed, .st.error { color: var(--err); } .st.running { color: var(--warn); } .st.queued, .st.skipped, .st.stopped { color: var(--ink3); }
+.tgroup { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink3); margin: 14px 0 4px; }
+.tgroup:first-child { margin-top: 0; }
+
+/* stats */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); }
+.tile .l { font-size: 12px; color: var(--ink2); }
+.tile .v { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.tile .s { font-size: 11.5px; color: var(--ink3); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { font: 11px system-ui, "Segoe UI", sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart text.end { fill: var(--ink2); }
+.chart .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 3; }
+.chart .tip b { font-weight: 600; }
+.chart .tip .sw { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+.empty-chart { color: var(--ink3); font-size: 13px; padding: 30px 0; text-align: center; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink3); font-weight: 600; }
+td.l, th.l { text-align: left; }
+tr.best td { color: var(--ok); font-weight: 600; }
+.tablewrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+
+/* setup */
+.check { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.check:first-child { border-top: 0; }
+.check .ic { font-weight: 700; }
+.check .d { grid-column: 2; font-size: 12px; color: var(--ink2); }
+.found { margin-top: 8px; font-size: 12px; }
+.found button { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 6px;
+  padding: 4px 8px; margin-top: 4px; font: 12px var(--mono); }
+.found button:hover { border-color: var(--accent); }
+
+/* ---------- chat */
+#chat { overflow-y: auto; padding: 26px 0 12px; }
+.col { max-width: 860px; margin: 0 auto; padding: 0 28px; }
+.msg { margin: 0 0 18px; }
+.msg.user .bubble { background: var(--user); border-radius: 14px; padding: 9px 14px; display: inline-block; max-width: 85%;
+  white-space: pre-wrap; word-wrap: break-word; }
+.msg.user { text-align: right; }
+.msg.user .bubble { text-align: left; }
+.msg.assistant .body { word-wrap: break-word; }
+.txt { white-space: pre-wrap; }
+.txt .h { font-weight: 700; }
+.txt code, .stats code { font: 12.5px var(--mono); background: var(--code); padding: 1px 4px; border-radius: 4px; }
+pre.code { position: relative; background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  overflow-x: auto; margin: 8px 0; }
+pre.code code { font: 12.5px/1.5 var(--mono); white-space: pre; }
+pre.code .lang { position: absolute; top: 4px; right: 8px; font: 11px var(--mono); color: var(--ink3); }
+pre.code .copy { position: absolute; bottom: 6px; right: 8px; font-size: 11px; border: 1px solid var(--line); background: var(--panel);
+  border-radius: 6px; padding: 1px 7px; opacity: 0; }
+pre.code:hover .copy { opacity: 1; }
+table.mdt { margin: 8px 0; width: auto; font-size: 13px; }
+table.mdt th, table.mdt td { text-align: left; white-space: normal; padding: 4px 10px; vertical-align: top; }
+table.mdt th { text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--ink2); }
+details.think { margin: 0 0 8px; }
+details.think summary { cursor: pointer; color: var(--ink3); font-size: 12px; }
+details.think .txt { color: var(--ink2); font-size: 13px; border-left: 2px solid var(--line); padding-left: 10px; margin-top: 6px; }
+.stats { margin-top: 8px; font: 12px var(--mono); color: var(--ink3); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.stats b { color: var(--ink); font-weight: 600; }
+.stats .live { color: var(--warn); }
+.cursor::after { content: "▍"; color: var(--accent); animation: pulse 1s infinite; }
+.empty { margin-top: 12vh; text-align: center; color: var(--ink2); }
+.empty h1 { font-size: 22px; color: var(--ink); margin: 0 0 6px; font-weight: 650; letter-spacing: -.01em; }
+.examples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 620px; margin: 24px auto 0; }
+.examples button { text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px;
+  color: var(--ink); box-shadow: var(--shadow); }
+.examples button:hover:not(:disabled) { border-color: var(--accent); }
+.examples small { display: block; color: var(--ink3); font-size: 11px; margin-bottom: 2px; }
+footer { border-top: 1px solid var(--line); background: var(--bg); padding: 12px 0 16px; }
+.composer { display: flex; gap: 10px; align-items: flex-end; }
+.composer textarea { flex: 1; resize: none; border: 1px solid var(--line); background: var(--panel); border-radius: 12px;
+  padding: 10px 12px; min-height: 46px; max-height: 240px; line-height: 1.45; box-shadow: var(--shadow); }
+.composer textarea:focus { outline: none; border-color: var(--accent); }
+.composer .btn { height: 46px; padding: 0 16px; border-radius: 12px; }
+.hint { font-size: 11.5px; color: var(--ink3); margin-top: 6px; display: flex; justify-content: space-between; gap: 10px; }
+.hint button { border: 0; background: none; color: var(--accent); padding: 0; font-size: 11.5px; }
+@media (max-width: 860px) { body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; } main { height: auto; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><b>modelator</b><span>Qwen4-35B-A3B</span></div>
+  <div class="sub" id="hwline">greedy decoding · local</div>
+
+  <section>
+    <h2>Engine</h2>
+    <div class="row"><span id="chip" class="chip"><i></i><span>…</span></span><span class="grow"></span>
+      <button id="loadBtn" class="btn primary" title="Load the model with the values on the Settings page">Load</button>
+      <button id="unloadBtn" class="btn danger">Unload</button></div>
+    <div id="engineNote" class="note"></div>
+    <div id="progress" class="progress" hidden><div></div></div>
+    <div id="loadedKv" class="kv"></div>
+    <details class="log"><summary>Engine log</summary><pre id="log" class="out"></pre></details>
+  </section>
+
+  <section>
+    <h2>GPUs</h2>
+    <div id="gpus"><div class="note">…</div></div>
+    <div id="ramline" class="note"></div>
+  </section>
+
+  <section>
+    <h2>Drafting <span style="text-transform:none;letter-spacing:0;font-weight:400">· while running</span></h2>
+    <div class="modes" id="modes"></div>
+    <div class="note">Every mode gives the same reply word for word; only the speed changes. Fine-tune on the
+      <a href="#settings">Settings</a> page.</div>
+  </section>
+
+  <section>
+    <h2>Chat</h2>
+    <div class="row"><label for="maxTok" class="grow" style="color:var(--ink2);font-size:13px">Max tokens</label>
+      <input id="maxTok" type="number" min="16" max="1048576" step="64" value="1024" style="width:100px"></div>
+    <div class="row"><label class="toggle"><input id="think" type="checkbox"> Thinking</label></div>
+    <div class="row"><button id="newChat" class="btn grow">New chat</button></div>
+  </section>
+</aside>
+
+<main>
+  <nav class="tabs" id="tabs">
+    <button data-tab="chat">Chat</button><button data-tab="settings">Settings</button><button data-tab="tests">Tests</button>
+    <button data-tab="stats">Stats</button><button data-tab="setup">Setup</button>
+    <span class="sp"></span><span class="hint2">API: <code id="apiUrl">http://127.0.0.1:8092/v1</code></span>
+  </nav>
+
+  <!-- ===================================================== chat -->
+  <div class="view" id="view-chat">
+    <div id="chat"><div class="col" id="log2"></div></div>
+    <footer><div class="col">
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
+        <button id="send" class="btn primary">Send</button>
+      </div>
+      <div class="hint"><span>Enter to send · Shift+Enter for a new line</span>
+        <button id="compare" title="Run the last prompt once in every drafting mode and compare speed and output">Compare drafting modes on the last prompt</button></div>
+    </div></footer>
+  </div>
+
+  <!-- ===================================================== settings -->
+  <div class="view" id="view-settings"><div class="page">
+    <h1>Settings</h1>
+    <p class="lead">Everything the engine can be tuned with. <span class="badge live">live</span> settings change while the
+      engine runs; the others apply at the next load. <b>Load</b> (sidebar) and the Tests page use the values on this page,
+      saved or not. Model files and the engine build are on the <a href="#setup">Setup</a> page.</p>
+    <div class="actions">
+      <select id="presetSel"></select><button class="btn" id="presetBtn">Apply preset</button>
+      <span style="width:10px"></span>
+      <button class="btn primary" id="saveBtn">Save as defaults</button>
+      <button class="btn" id="discardBtn">Discard changes</button>
+      <span class="grow"></span>
+      <button class="btn" id="liveBtn" title="Send the changed live settings to the running engine">Apply live changes</button>
+      <button class="btn primary" id="reloadBtn">Load with these settings</button>
+    </div>
+    <div class="row" style="margin-bottom:10px"><label class="toggle"><input type="checkbox" id="advTog"> Show advanced and diagnostic settings</label>
+      <span class="grow"></span><span class="note" id="setNote" style="margin:0"></span></div>
+    <div id="setForm"></div>
+  </div></div>
+
+  <!-- ===================================================== tests -->
+  <div class="view" id="view-tests"><div class="page">
+    <h1>Tests</h1>
+    <p class="lead">Correctness checks and benchmarks run through the command-line engine. Each test loads its own copy of
+      the model with the values on the <a href="#settings">Settings</a> page, so the engine server is unloaded first. Test
+      prompts are tokenized from text in this repository.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Engine tests</h3>
+        <div id="tlist" class="tlist"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="tSelAll">Select all</button><button class="btn" id="tSelCorr">Correctness only</button>
+          <span class="grow"></span><span class="note" id="tEta" style="margin:0"></span>
+          <button class="btn danger" id="tStop">Stop</button><button class="btn primary" id="tRun">Run selected</button></div>
+      </div>
+      <div class="card">
+        <h3>Output <small id="tCur"></small></h3>
+        <pre class="out" id="tOut" style="max-height:440px;min-height:200px">No tests run yet.</pre>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Compare drafting modes <small>on the running engine</small></h3>
+      <div class="note" style="margin:0 0 8px">Runs one prompt in every drafting mode (after a short warm-up each) and
+        checks that the replies are identical. Needs the engine loaded.</div>
+      <div class="row"><select id="cmpPrompt"></select><span class="grow"></span>
+        <button class="btn primary" id="cmpRun">Compare</button></div>
+      <div id="cmpOut" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>Past results</h3>
+      <div class="tablewrap"><table id="tHist"></table></div>
+    </div>
+  </div></div>
+
+  <!-- ===================================================== stats -->
+  <div class="view" id="view-stats"><div class="page">
+    <h1>Stats</h1>
+    <p class="lead">Requests served by the running engine and what the GPUs did in the last minutes (sampled once a second
+      while this page is open).</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="card"><h3>Generation speed per request <small>tokens / s</small></h3><div class="chart" id="chGen"></div></div>
+      <div class="card"><h3>Prompt reading speed per request <small>new prompt tokens / s</small></h3><div class="chart" id="chPre"></div></div>
+      <div class="card"><h3>GPU load <small>%, last minutes</small></h3><div class="chart" id="chUtil"></div></div>
+      <div class="card"><h3>GPU memory used <small>GB, last minutes</small></h3><div class="chart" id="chMem"></div></div>
+    </div>
+    <div class="card">
+      <h3>Requests <small>newest first</small></h3>
+      <div class="tablewrap"><table id="reqTable"></table></div>
+    </div>
+  </div></div>
+
+  <!-- ===================================================== setup -->
+  <div class="view" id="view-setup"><div class="page">
+    <h1>Setup</h1>
+    <p class="lead">Point modelator at the model files and the engine build. Paths are saved to
+      <code id="cfgPath">modelator.json</code>.</p>
+    <div class="grid2">
+      <div class="card"><h3>This computer</h3><div id="checks"></div></div>
+      <div class="card"><h3>GPUs</h3><div class="tablewrap"><table id="gpuTable"></table></div>
+        <div class="note" id="buildNote"></div></div>
+    </div>
+    <div class="card">
+      <h3>Files</h3>
+      <div id="fileForm"></div>
+      <div class="row" style="margin-top:12px">
+        <input type="text" id="findDir" placeholder="Search a folder for model files, e.g. C:\models">
+        <button class="btn" id="findBtn" style="white-space:nowrap">Find files</button>
+        <button class="btn primary" id="filesSave" style="white-space:nowrap">Save paths</button></div>
+      <div id="found" class="found"></div>
+    </div>
+    <div class="card">
+      <h3>What you need</h3>
+      <div class="note" style="margin:0">
+        <p style="margin:0 0 8px"><b>Model:</b> the qwen4exp GGUF of Qwen4-35B-A3B (tested: Unsloth's UD-IQ4_XS, first shard
+          <code>Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf</code>) and the per-layer token-embedding (n-gram) GGUF
+          (tested: <code>Qwen4-35B-A3B-engram-Q8_0.gguf_file</code>, ~22 GB, held in RAM).</p>
+        <p style="margin:0 0 8px"><b>Tokenizer:</b> a folder with <code>tokenizer.json</code> and
+          <code>chat_template.jinja</code> from the model's original repository.</p>
+        <p style="margin:0 0 8px"><b>Engine:</b> run <code>build.bat</code> (CUDA 12.8+ and Visual Studio 2022 C++ build
+          tools); it writes <code>build\modelator.dll</code> (server) and <code>build\modelator.exe</code> (tests).</p>
+        <p style="margin:0"><b>Hardware:</b> two NVIDIA GPUs with about 22 GB together (tested: RTX 5070 Ti 16 GB + RTX 3070
+          8 GB) and 32 GB of RAM or more. Windows only for now.</p>
+      </div>
+    </div>
+  </div></div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const EXAMPLES = [
+  ["Code", "Write a Python LRU cache class with get/put/delete, type hints, docstrings and pytest tests for the eviction order."],
+  ["Prose", "Write a short essay on why the sky is blue and sunsets are red."],
+  ["中文", "用中文写一篇三段的短文，描写秋天的城市。"],
+  ["Counting", "Count from 1 to 300, separated by commas."],
+];
+
+let schema = null;           // /api/schema
+let config = null;           // /api/config
+let form = {};               // the Settings page's values (what Load and the tests use)
+let st = null;               // last /api/state
+let msgs = [];               // chat [{role, content, el}]
+let busy = false;            // a chat / compare request in flight
+let ctrl = null;             // AbortController of the running reply
+let pollTimer = null, testsTimer = null, statsTimer = null;
+let tab = "chat";
+let showAdv = false;
+let testsData = null;
+let selected = new Set();
+
+// ---------------------------------------------------------------- helpers
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error((j.error && (j.error.message || j.error)) || r.statusText), { data: j, status: r.status });
+  return j;
+}
+function fmt(n, d = 0) { return n == null || isNaN(n) ? "–" : Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function gb(mb) { return (mb / 1024).toFixed(1); }
+function compact(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : fmt(n); }
+const S = (key) => schema.settings.find((s) => s.key === key);
+function same(a, b) { return typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-9 : a === b; }
+
+// ---------------------------------------------------------------- tabs
+function route() {
+  const t = (location.hash || "#chat").slice(1);
+  tab = ["chat", "settings", "tests", "stats", "setup"].includes(t) ? t : "chat";
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + tab));
+  clearTimeout(statsTimer); clearTimeout(testsTimer);
+  if (tab === "stats") pollStats();
+  if (tab === "tests") pollTests();
+  if (tab === "setup") loadSetup();
+  if (tab === "settings") updateSettingMarks();
+}
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) location.hash = b.dataset.tab; });
+window.addEventListener("hashchange", route);
+
+// ---------------------------------------------------------------- state polling
+async function poll() {
+  try { st = await api("/api/state"); } catch (e) { st = null; }
+  renderState();
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, st && st.engine === "loading" ? 800 : 2500);
+}
+function renderState() {
+  const chip = $("chip"), note = $("engineNote");
+  const e = st ? st.engine : "unreachable";
+  chip.className = "chip " + (e === "ready" ? "ready" : e === "loading" ? "loading" : e === "error" ? "error" : "");
+  chip.querySelector("span").textContent = { ready: "Ready", loading: `Loading${st && st.since_s ? " " + Math.round(st.since_s) + " s" : "…"}`,
+    stopped: "Stopped", error: "Failed", unreachable: "UI server down" }[e];
+  $("loadBtn").hidden = e === "ready" || e === "loading";
+  $("unloadBtn").hidden = !(e === "ready" || e === "loading");
+  $("unloadBtn").disabled = busy;
+  $("loadBtn").disabled = !!(st && st.tests_running);
+  const s = st && st.status, ev = st && st.engine_values;
+  let n = "", cls = "note";
+  if (e === "ready" && s) n = (st.loaded_s ? `Loaded in ${fmt(st.loaded_s, 0)} s` : "Running") + (st.external ? " · started outside the UI" : "");
+  else if (e === "loading") n = "Loading the weights onto the GPUs and the n-gram table into RAM.";
+  else if (e === "stopped") n = st && st.tests_running ? "Tests are running (they load their own copy)." : "Not loaded: the GPUs and RAM are free.";
+  else if (e === "error") { n = `The engine stopped (exit ${st.exit_code}). See the log.`; cls = "note err"; }
+  else n = "Start the UI with modelator-ui.bat.";
+  note.className = cls; note.textContent = n;
+  const prog = $("progress");
+  prog.hidden = e !== "loading";
+  if (e === "loading") prog.firstElementChild.style.width = Math.min(95, ((st.since_s || 0) / 25) * 100) + "%";
+  $("loadedKv").innerHTML = ev ? kvHtml([
+    ["Context", fmt(ev.ctx) + " tokens"], ["In use", fmt(s ? s.position : 0) + " tokens"],
+    ["Drafting", s ? (s.spec ? `up to ${s.spec}` + (s.p_draft ? ` · ${s.p_draft}/${s.p_verify}` : "") : "off") : "–"],
+    ["Attention cache", ev.kv8 ? "int8" : "fp16"], ["Engine RAM", st.engine_ram_mb ? gb(st.engine_ram_mb) + " GB" : "–"]]) : "";
+  if (st && st.log) {
+    const pre = $("log"), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+    pre.textContent = st.log.join("\n") || "(empty)";
+    if (atEnd) pre.scrollTop = pre.scrollHeight;
+  }
+  $("apiUrl").textContent = `http://127.0.0.1:${st ? st.port : 8092}/v1`;
+  renderGpus(st ? st.gpus : []);
+  $("ramline").textContent = st && st.ram ? `RAM: ${gb(st.ram.total_mb - st.ram.free_mb)} of ${gb(st.ram.total_mb)} GB in use` : "";
+  renderModes();
+  updateButtons();
+  if (tab === "settings") updateSettingMarks();
+}
+function kvHtml(rows) { return rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join(""); }
+function renderGpus(g) {
+  if (!g || !g.length) { $("gpus").innerHTML = `<div class="note">nvidia-smi gave nothing.</div>`; return; }
+  $("hwline").textContent = g.map((x) => x.name).join(" + ") + " · greedy decoding";
+  $("gpus").innerHTML = g.map((x) => {
+    const pct = (100 * x.mem_used_mb) / x.mem_total_mb;
+    const warn = x.others.length ? `<div class="others">Also used by ${esc(x.others.join(", "))}: the engine slows down while it runs.</div>` : "";
+    return `<div class="gpu"><div class="row"><span class="name grow">${x.index}: ${esc(x.name)}</span>
+      <span class="nums">${gb(x.mem_used_mb)} / ${gb(x.mem_total_mb)} GB · ${fmt(x.util)}%</span></div>
+      <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>${warn}</div>`;
+  }).join("");
+}
+function renderModes() {
+  if (!schema) return;
+  const s = st && st.status, cur = s ? s.mode || "custom" : null;
+  const can = st && st.engine === "ready" && s && s.can_switch && !busy;
+  $("modes").innerHTML = Object.entries(schema.modes).map(([id, m]) => `<button class="mode${cur === id ? " on" : ""}" data-mode="${id}"${can ? "" : " disabled"}>
+      <div class="t">${esc(m.label)}</div><div class="d">${esc(m.help)}</div></button>`).join("") +
+    (cur === "custom" ? `<div class="note">Custom: up to ${s.spec} drafts, thresholds ${fmt(s.p_draft, 2)} / ${fmt(s.p_verify, 2)}.</div>` : "");
+}
+$("modes").addEventListener("click", async (e) => {
+  const b = e.target.closest(".mode");
+  if (!b || b.disabled) return;
+  try { const s = await api("/api/live", { mode: b.dataset.mode }); if (st) st.status = s; renderModes(); }
+  catch (err) { alert("Could not switch: " + err.message); }
+});
+
+async function loadEngine() {
+  try { await api("/api/load", { settings: form }); } catch (e) { alert(e.message); }
+  poll();
+}
+$("loadBtn").addEventListener("click", loadEngine);
+$("unloadBtn").addEventListener("click", async () => {
+  if (!confirm("Unload the model? This frees the GPUs and the RAM it uses.")) return;
+  try { await api("/api/unload", {}); } catch (e) { alert(e.message); }
+  poll();
+});
+
+// ---------------------------------------------------------------- settings page
+function ctlHtml(s, v) {
+  const dis = s.available === false ? " disabled" : "";
+  if (s.kind === "bool") return `<label class="toggle"><input type="checkbox" data-k="${s.key}"${v ? " checked" : ""}${dis}></label>`;
+  if (s.kind === "choice") return `<select data-k="${s.key}"${dis}>${s.choices.map((c) => `<option value="${esc(c.value)}"${String(c.value) === String(v) ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`;
+  if (s.kind === "int" || s.kind === "float")
+    return `<input type="number" data-k="${s.key}" value="${esc(v)}"${s.lo != null ? ` min="${s.lo}"` : ""}${s.hi != null ? ` max="${s.hi}"` : ""}${s.step != null ? ` step="${s.step}"` : ""}${dis}>${s.unit ? `<span class="unit">${esc(s.unit)}</span>` : ""}`;
+  return `<input type="text" data-k="${s.key}" value="${esc(v)}" spellcheck="false"${dis}>`;
+}
+function settingHtml(s) {
+  const badges = (s.apply === "live" ? `<span class="badge live">live</span>` : s.apply === "server" ? `<span class="badge">server</span>` : "") +
+    (s.experimental ? `<span class="badge exp">experimental</span>` : "") + (s.available === false ? `<span class="badge na">not yet</span>` : "");
+  const wide = s.kind === "path" || s.kind === "text";
+  return `<div class="set${wide ? " wide" : ""}${s.available === false ? " disabled" : ""}" data-set="${s.key}">
+    <div class="lab">${esc(s.label)}${badges}</div>${wide ? "" : `<div class="ctl">${ctlHtml(s, form[s.key])}</div>`}
+    <div class="help">${esc(s.help)}${s.note ? ` <i>${esc(s.note)}</i>` : ""}${s.cli || s.env ? ` <code>${esc([s.cli, s.env].filter(Boolean).join(" · "))}</code>` : ""}</div>
+    ${wide ? `<div class="ctl">${ctlHtml(s, form[s.key])}</div>` : ""}<div class="state"></div></div>`;
+}
+function renderSettings() {
+  if (!schema) return;
+  $("setForm").innerHTML = schema.groups.filter(([g]) => g !== "files").map(([g, title]) => {
+    const items = schema.settings.filter((s) => s.group === g && (showAdv || !s.advanced));
+    if (!items.length) return "";
+    const hidden = schema.settings.filter((s) => s.group === g && s.advanced && !showAdv).length;
+    return `<div class="card"><h3>${esc(title)}${hidden ? `<small>${hidden} more under advanced</small>` : ""}</h3>${items.map(settingHtml).join("")}</div>`;
+  }).join("");
+  updateSettingMarks();
+}
+function readCtl(el) {
+  const s = S(el.dataset.k);
+  if (s.kind === "bool") return el.checked;
+  if (s.kind === "int") return el.value === "" ? form[s.key] : parseInt(el.value, 10);
+  if (s.kind === "float") return el.value === "" ? form[s.key] : parseFloat(el.value);
+  if (s.kind === "choice") { const c = s.choices.find((c) => String(c.value) === el.value); return c ? c.value : el.value; }
+  return el.value;
+}
+document.addEventListener("input", (e) => {
+  const el = e.target.closest("[data-k]");
+  if (!el || !schema) return;
+  form[el.dataset.k] = readCtl(el);
+  updateSettingMarks();
+});
+function savedVal(k) { return config && k in config.saved ? config.saved[k] : S(k).default; }
+function changedKeys() { return schema ? schema.settings.filter((s) => !same(form[s.key], savedVal(s.key))).map((s) => s.key) : []; }
+function runningDiff() {
+  const ev = st && st.engine === "ready" && st.engine_values;
+  if (!ev) return null;
+  return schema.settings.filter((s) => s.apply !== "server" && s.group !== "files" && s.key in ev && !same(form[s.key], ev[s.key])).map((s) => s.key);
+}
+function fmtVal(s, v) {
+  if (s.kind === "bool") return v ? "on" : "off";
+  if (s.kind === "choice") { const c = s.choices.find((c) => String(c.value) === String(v)); return c ? c.label : v; }
+  if (s.key === "split" && v === -1) return "auto";
+  return v === "" ? "(none)" : String(v);
+}
+function updateSettingMarks() {
+  if (!schema) return;
+  const ch = new Set(changedKeys()), diff = runningDiff(), ev = st && st.engine_values;
+  document.querySelectorAll("[data-set]").forEach((row) => {
+    const k = row.dataset.set, s = S(k);
+    row.classList.toggle("changed", ch.has(k));
+    const d = diff && diff.includes(k);
+    row.classList.toggle("differs", !!d);
+    let t = "";
+    if (ev && k in ev && s.apply !== "server") t = d ? `Running engine: ${fmtVal(s, ev[k])} (${s.apply === "live" ? "apply live or reload" : "reload to use this value"})` : "";
+    if (!same(form[k], s.default)) t += (t ? " · " : "") + `default ${fmtVal(s, s.default)}`;
+    row.querySelector(".state").textContent = t;
+  });
+  const n = ch.size, ready = st && st.engine === "ready";
+  const liveOnly = diff && diff.length && diff.every((k) => S(k).apply === "live");
+  $("liveBtn").disabled = !liveOnly;
+  $("reloadBtn").textContent = ready || (st && st.engine === "loading") ? "Reload with these settings" : "Load with these settings";
+  $("reloadBtn").disabled = !!(st && st.tests_running);
+  $("saveBtn").disabled = !n;
+  $("discardBtn").disabled = !n;
+  $("setNote").textContent = (n ? `${n} unsaved change${n > 1 ? "s" : ""}. ` : "Saved values. ") +
+    (diff && diff.length ? `${diff.length} differ${diff.length > 1 ? "" : "s"} from the running engine.` : "");
+}
+$("advTog").addEventListener("change", (e) => { showAdv = e.target.checked; renderSettings(); });
+$("presetBtn").addEventListener("click", () => {
+  const p = schema.presets[$("presetSel").value];
+  if (!p) return;
+  Object.assign(form, p.values);
+  renderSettings();
+});
+$("saveBtn").addEventListener("click", async () => {
+  try { config = Object.assign(config, await api("/api/config", { values: form })); updateSettingMarks(); }
+  catch (e) { alert("Not saved: " + e.message); }
+});
+$("discardBtn").addEventListener("click", () => { form = Object.assign({}, config.values); renderSettings(); });
+$("liveBtn").addEventListener("click", async () => {
+  try { const s = await api("/api/live", { drafts: form.drafts, p_draft: form.p_draft, p_verify: form.p_verify }); if (st) st.status = s; poll(); }
+  catch (e) { alert("Not applied: " + e.message); }
+});
+$("reloadBtn").addEventListener("click", async () => {
+  if (st && (st.engine === "ready" || st.engine === "loading")) {
+    if (!confirm("Reload the engine with these settings? The current conversation state is dropped.")) return;
+    try { await api("/api/unload", {}); } catch (e) { /* already stopped */ }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  await loadEngine();
+  location.hash = "chat";
+});
+
+// ---------------------------------------------------------------- tests page
+async function pollTests() {
+  try { testsData = await api("/api/tests"); } catch (e) { testsData = null; }
+  renderTests();
+  clearTimeout(testsTimer);
+  if (tab === "tests") testsTimer = setTimeout(pollTests, testsData && testsData.state.running ? 1000 : 4000);
+}
+function lastResult(id) {
+  const r = testsData.state.results[id];
+  if (r && r.status) return r;
+  const h = testsData.history.filter((x) => x.id === id);
+  return h.length ? h[h.length - 1] : null;
+}
+function renderTests() {
+  if (!testsData) return;
+  const running = testsData.state.running;
+  let html = "", g = null;
+  for (const t of testsData.tests) {
+    if (t.group !== g) { g = t.group; html += `<div class="tgroup">${esc(g)}</div>`; }
+    const r = lastResult(t.id);
+    const stt = r ? r.status : "";
+    const res = r && r.summary ? `<div class="res ${stt === "passed" ? "" : stt === "failed" || stt === "error" ? "err" : ""}">${esc(r.summary)}${r.seconds ? ` <span style="color:var(--ink3)">(${fmt(r.seconds, 0)} s${r.finished ? ", " + new Date(r.finished * 1000).toLocaleString() : ""})</span>` : ""}</div>` : "";
+    html += `<div class="trow"><input type="checkbox" data-t="${t.id}"${selected.has(t.id) ? " checked" : ""}${running ? " disabled" : ""}>
+      <div><div class="nm">${esc(t.name)}</div><div class="ab">${esc(t.about)} About ${fmt(t.est_s, 0)} s.</div></div>
+      <div class="st ${stt}">${stt ? stt : ""}</div>${res}</div>`;
+  }
+  $("tlist").innerHTML = html;
+  const out = testsData.state.output || [];
+  const pre = $("tOut"), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+  pre.textContent = out.length ? out.join("\n") : "No tests run yet.";
+  if (atEnd || running) pre.scrollTop = pre.scrollHeight;
+  const cur = testsData.state.current && testsData.tests.find((t) => t.id === testsData.state.current);
+  $("tCur").textContent = cur ? "running: " + cur.name : running ? "starting…" : "";
+  $("tRun").disabled = running || !selected.size;
+  $("tStop").disabled = !running;
+  const eta = testsData.tests.filter((t) => selected.has(t.id)).reduce((a, t) => a + t.est_s, 0);
+  $("tEta").textContent = selected.size ? `${selected.size} selected · about ${Math.max(1, Math.round(eta / 60))} min` : "";
+  const hist = testsData.history.slice().reverse();
+  $("tHist").innerHTML = hist.length ? `<tr><th class="l">When</th><th class="l">Test</th><th class="l">Result</th><th>s</th><th class="l">Summary</th><th class="l">Settings changed from default</th></tr>` +
+    hist.map((h) => {
+      const t = testsData.tests.find((x) => x.id === h.id);
+      const changed = Object.entries(h.settings || {}).filter(([k, v]) => S(k) && !same(v, S(k).default)).map(([k, v]) => `${k}=${v}`).join(" ");
+      return `<tr><td class="l">${new Date(h.finished * 1000).toLocaleString()}</td><td class="l">${esc(t ? t.name : h.id)}</td>
+        <td class="l st ${h.status}">${h.status}</td><td>${fmt(h.seconds, 0)}</td><td class="l" style="white-space:normal">${esc(h.summary || "")}</td>
+        <td class="l" style="white-space:normal"><code>${esc(changed || "–")}</code></td></tr>`;
+    }).join("") : `<tr><td class="l" style="color:var(--ink3)">No results yet.</td></tr>`;
+}
+$("tlist").addEventListener("change", (e) => {
+  const c = e.target.closest("[data-t]");
+  if (!c) return;
+  c.checked ? selected.add(c.dataset.t) : selected.delete(c.dataset.t);
+  renderTests();
+});
+$("tSelAll").addEventListener("click", () => { testsData.tests.forEach((t) => selected.add(t.id)); renderTests(); });
+$("tSelCorr").addEventListener("click", () => { selected = new Set(testsData.tests.filter((t) => t.group === "Correctness").map((t) => t.id)); renderTests(); });
+async function runTests(extra = {}) {
+  try {
+    await api("/api/tests/run", Object.assign({ ids: [...selected], settings: form }, extra));
+  } catch (e) {
+    const d = e.data || {};
+    if (d.need_unload) { if (confirm("The tests load their own copy of the model. Unload the engine and run them?")) return runTests(Object.assign(extra, { unload: true })); return; }
+    if (d.gpu_busy) { if (confirm(e.message + "\n\nThe tests would compete with them (and measure wrong speeds). Run anyway?")) return runTests(Object.assign(extra, { force: true })); return; }
+    alert(e.message);
+  }
+  poll(); pollTests();
+}
+$("tRun").addEventListener("click", () => runTests());
+$("tStop").addEventListener("click", async () => { await api("/api/tests/stop", {}).catch(() => {}); pollTests(); });
+
+// compare drafting modes (engine API)
+$("cmpPrompt").innerHTML = EXAMPLES.map(([k, t], i) => `<option value="${i}">${esc(k)}: ${esc(t.slice(0, 60))}…</option>`).join("");
+$("cmpRun").addEventListener("click", () => {
+  const p = EXAMPLES[+$("cmpPrompt").value][1];
+  compareModes([{ role: "user", content: p }], $("cmpOut"));
+});
+
+// ---------------------------------------------------------------- stats page
+async function pollStats() {
+  let d = null;
+  try { d = await api("/api/stats"); } catch (e) { /* UI server down */ }
+  if (d) renderStats(d);
+  clearTimeout(statsTimer);
+  if (tab === "stats") statsTimer = setTimeout(pollStats, 2000);
+}
+function tile(l, v, s) { return `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s || "")}</div></div>`; }
+function renderStats(d) {
+  const e = d.engine, reqs = e ? e.requests : [];
+  const last = reqs[reqs.length - 1], tot = e ? e.totals : null;
+  const drafted = reqs.filter((r) => r.drafting && r.drafting.drafts_kept != null);
+  const keptAvg = drafted.length ? drafted.reduce((a, r) => a + r.drafting.drafts_kept, 0) / drafted.length : null;
+  const smp = d.samples[d.samples.length - 1];
+  $("tiles").innerHTML = e ? [
+    tile("Last reply", last ? fmt(last.predicted_per_second, 1) + " tok/s" : "–", last ? `${fmt(last.completion_tokens)} tokens · ${last.mode}` : "no requests yet"),
+    tile("Average", tot && tot.gen_s ? fmt(tot.completion_tokens / tot.gen_s, 1) + " tok/s" : "–", tot ? `${compact(tot.completion_tokens)} tokens in ${fmt(tot.requests)} replies` : ""),
+    tile("Prompt reading", tot && tot.prompt_s ? fmt((tot.prompt_tokens - tot.reused_tokens) / tot.prompt_s, 0) + " tok/s" : "–", tot ? `${compact(tot.reused_tokens)} prompt tokens reused` : ""),
+    tile("Drafts kept", keptAvg == null ? "–" : fmt(100 * keptAvg, 0) + "%", last && last.drafting ? `${fmt(last.drafting.tokens_per_pass, 2)} tokens per pass (last)` : "drafting off"),
+    tile("Context in use", fmt(e.position), `of ${fmt(e.ctx)} tokens`),
+    tile("Engine RAM", smp && smp.engine_ram_mb ? gb(smp.engine_ram_mb) + " GB" : "–", e.loaded_s ? `loaded in ${fmt(e.loaded_s, 0)} s` : ""),
+  ].join("") : tile("Engine", "Not loaded", "load it to see request stats");
+  const tipReq = (r, i) => `<b>Request ${i + 1}</b> · ${new Date(r.t * 1000).toLocaleTimeString()}<br>${fmt(r.predicted_per_second, 1)} tok/s · ${fmt(r.completion_tokens)} tokens<br>` +
+    `prompt ${fmt(r.prompt_tokens)} tokens (${fmt(r.reused_tokens)} reused) in ${fmt(r.prompt_ms, 0)} ms<br>${esc(r.mode)}` +
+    (r.drafting ? ` · ${fmt(r.drafting.tokens_per_pass, 2)} tok/pass · ${r.drafting.drafts_kept == null ? "–" : fmt(100 * r.drafting.drafts_kept, 0) + "% kept"}` : "");
+  lineChart($("chGen"), { series: [{ name: "tok/s", color: "--s1", pts: reqs.map((r, i) => [i + 1, r.predicted_per_second]) }],
+    xFmt: (x) => "#" + x, yFmt: (y) => fmt(y), tip: (i) => tipReq(reqs[i], i), empty: "No requests yet.", dots: true });
+  const pre = reqs.map((r, i) => [i, r]).filter(([, r]) => r.prompt_tokens - r.reused_tokens >= 128);
+  lineChart($("chPre"), { series: [{ name: "tok/s", color: "--s1", pts: pre.map(([i, r]) => [i + 1, r.prompt_per_second]) }],
+    xFmt: (x) => "#" + x, yFmt: (y) => fmt(y), tip: (k) => tipReq(pre[k][1], pre[k][0]), empty: "No prompts of 128+ new tokens yet.", dots: true });
+  const s = d.samples, t1 = s.length ? s[s.length - 1].t : 0;
+  const names = d.gpu_names || [];
+  const ser = (f) => names.slice(0, 2).map((n, g) => ({ name: `GPU ${g}: ${n}`, color: g ? "--s2" : "--s1",
+    pts: s.filter((x) => x.gpus[g]).map((x) => [x.t - t1, f(x.gpus[g])]) }));
+  const tfmt = (x) => (x >= -1 ? "now" : -x < 120 ? `${Math.round(-x)} s ago` : `${fmt(-x / 60, -x < 600 ? 1 : 0)} min ago`);
+  const memMax = Math.max(1, ...(d.gpu_totals_mb || []).slice(0, 2)) / 1024;
+  lineChart($("chUtil"), { series: ser((g) => g.util), yMax: 100, xFmt: tfmt, yFmt: (y) => fmt(y) + "%", empty: "Collecting samples…", time: true });
+  lineChart($("chMem"), { series: ser((g) => g.mem_mb / 1024), yMax: niceMax(memMax), xFmt: tfmt, yFmt: (y) => fmt(y), empty: "Collecting samples…", time: true });
+  $("reqTable").innerHTML = reqs.length ? `<tr><th>#</th><th class="l">Time</th><th>Prompt</th><th>Reused</th><th>Prompt tok/s</th><th>Reply</th><th>Reply tok/s</th><th>Tok/pass</th><th>Drafts kept</th><th class="l">Mode</th><th class="l">End</th></tr>` +
+    reqs.map((r, i) => [r, i]).reverse().map(([r, i]) => `<tr><td>${i + 1}</td><td class="l">${new Date(r.t * 1000).toLocaleTimeString()}</td>
+      <td>${fmt(r.prompt_tokens)}</td><td>${fmt(r.reused_tokens)}</td><td>${r.prompt_tokens - r.reused_tokens >= 128 ? fmt(r.prompt_per_second, 0) : "–"}</td>
+      <td>${fmt(r.completion_tokens)}</td><td>${fmt(r.predicted_per_second, 1)}</td><td>${r.drafting ? fmt(r.drafting.tokens_per_pass, 2) : "1.00"}</td>
+      <td>${r.drafting && r.drafting.drafts_kept != null ? fmt(100 * r.drafting.drafts_kept, 0) + "%" : "–"}</td><td class="l">${esc(r.mode)}</td><td class="l">${esc(r.finish)}</td></tr>`).join("")
+    : `<tr><td class="l" style="color:var(--ink3)">No requests yet.</td></tr>`;
+}
+
+// a small SVG line chart: thin lines, end dot with a surface ring, crosshair + tooltip on hover
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p; return 10 * p; }
+function lineChart(el, o) {
+  const series = o.series.filter((s) => s.pts.length);
+  if (!series.length) { el.innerHTML = `<div class="empty-chart">${esc(o.empty || "No data.")}</div>`; return; }
+  const W = Math.max(280, el.clientWidth || 480), H = 190, L = 46, R = series.length > 1 ? 84 : 16, T = 10, B = 24;
+  const xs = series.flatMap((s) => s.pts.map((p) => p[0])), ys = series.flatMap((s) => s.pts.map((p) => p[1]));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (o.time) x0 = Math.min(x0, x1 - 60);
+  if (x1 === x0) { x0 -= 1; x1 += 1; }
+  const yMax = o.yMax || niceMax(Math.max(...ys) * 1.08);
+  const X = (x) => L + ((x - x0) / (x1 - x0)) * (W - L - R), Y = (y) => T + (1 - y / yMax) * (H - T - B);
+  let g = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = (yMax * i) / 4, y = Y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(${i ? "--grid" : "--axis"})" stroke-width="1"/>`;
+    g += `<text x="${L - 6}" y="${y + 4}" text-anchor="end">${esc(o.yFmt(v))}</text>`;
+  }
+  const nt = Math.min(5, Math.max(2, Math.floor((W - L - R) / 90)));
+  const seen = new Set();
+  for (let i = 0; i <= nt; i++) {
+    let v = x0 + ((x1 - x0) * i) / nt;
+    if (!o.time) v = Math.round(v);
+    const lab = o.xFmt(v);
+    if (seen.has(lab)) continue;  // integer axes with few points: one label per value
+    seen.add(lab);
+    g += `<text x="${X(v)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === nt ? "end" : "middle"}">${esc(lab)}</text>`;
+  }
+  // end labels only when they do not collide (otherwise the legend and the tooltip carry the names)
+  const ends = series.map((s) => Y(s.pts[s.pts.length - 1][1]));
+  const endLabels = series.length > 1 && ends.every((y, i) => ends.every((z, j) => i === j || Math.abs(y - z) >= 14));
+  for (const s of series) {
+    const d = s.pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+    g += `<path d="${d}" fill="none" stroke="var(${s.color})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (o.dots && s.pts.length <= 80) for (const p of s.pts) g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="var(${s.color})" stroke="var(--panel)" stroke-width="1.5"/>`;
+    const lp = s.pts[s.pts.length - 1];
+    g += `<circle cx="${X(lp[0])}" cy="${Y(lp[1])}" r="4" fill="var(${s.color})" stroke="var(--panel)" stroke-width="2"/>`;
+    if (endLabels) g += `<text class="end" x="${X(lp[0]) + 8}" y="${Y(lp[1]) + 4}">${esc(s.name.split(":")[0])} ${esc(o.yFmt(lp[1]))}</text>`;
+  }
+  const legend = series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")}</div>` : "";
+  el.innerHTML = legend + `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(", "))}">${g}
+    <line class="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-width="1" visibility="hidden"/>
+    <g class="hd"></g><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="tip"></div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = svg.querySelector(".xh"), hd = svg.querySelector(".hd");
+  const base = series[0].pts;
+  svg.querySelector("rect").addEventListener("mousemove", (ev) => {
+    const r = svg.getBoundingClientRect(), mx = ((ev.clientX - r.left) / r.width) * W;
+    let bi = 0, bd = Infinity;
+    base.forEach((p, i) => { const dd = Math.abs(X(p[0]) - mx); if (dd < bd) { bd = dd; bi = i; } });
+    const xv = base[bi][0], px = X(xv);
+    xh.setAttribute("x1", px); xh.setAttribute("x2", px); xh.setAttribute("visibility", "visible");
+    hd.innerHTML = series.map((s) => { const p = s.pts.reduce((a, q) => (Math.abs(q[0] - xv) < Math.abs(a[0] - xv) ? q : a));
+      return `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="var(${s.color})" stroke="var(--panel)" stroke-width="2"/>`; }).join("");
+    tip.innerHTML = o.tip ? o.tip(bi) : `<b>${esc(o.xFmt(xv))}</b><br>` + series.map((s) => {
+      const p = s.pts.reduce((a, q) => (Math.abs(q[0] - xv) < Math.abs(a[0] - xv) ? q : a));
+      return `<span class="sw" style="background:var(${s.color})"></span>${esc(s.name)}: <b>${esc(o.yFmt(p[1]))}</b>`; }).join("<br>");
+    tip.style.display = "block";
+    const left = (px / W) * r.width + 12;
+    tip.style.left = Math.min(left, r.width - tip.offsetWidth - 4) + "px";
+    tip.style.top = (legend ? 26 : 4) + "px";
+  });
+  svg.querySelector("rect").addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); hd.innerHTML = ""; });
+}
+
+// ---------------------------------------------------------------- setup page
+const FILE_KEYS = ["model", "ngram", "tokenizer", "engine_dll", "engine_exe"];
+async function loadSetup() {
+  $("cfgPath").textContent = schema ? schema.config_path : "modelator.json";
+  if (!$("fileForm").innerHTML) $("fileForm").innerHTML = FILE_KEYS.map((k) => settingHtml(S(k))).join("");
+  let r;
+  try { r = await api("/api/setup"); } catch (e) { $("checks").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  $("checks").innerHTML = r.checks.map((c) => `<div class="check"><span class="ic ${c.ok ? "okc" : "err"}">${c.ok ? "✓" : "!"}</span>
+    <span>${esc(c.name)}</span><span class="d">${esc(c.detail)}</span></div>`).join("") +
+    `<div class="check"><span class="ic">·</span><span>${esc(r.platform)}</span><span class="d">Python ${esc(r.python)}</span></div>`;
+  $("gpuTable").innerHTML = r.gpus.length ? `<tr><th>#</th><th class="l">GPU</th><th>VRAM</th><th>Compute</th><th>Driver</th></tr>` +
+    r.gpus.map((g) => `<tr><td>${g.index}</td><td class="l">${esc(g.name)}</td><td>${gb(g.mem_total_mb)} GB</td><td>${esc(g.compute_cap)}</td><td>${esc(g.driver)}</td></tr>`).join("")
+    : `<tr><td class="l err">nvidia-smi did not answer: is the NVIDIA driver installed?</td></tr>`;
+  const dll = r.files.engine_dll;
+  $("buildNote").innerHTML = dll.ok ? `Engine build: ${new Date(dll.modified * 1000).toLocaleString()}` +
+    (dll.features ? ` · switch drafting while running: ${dll.features.drafting_switch ? "yes" : "no"} · long-context options: ${dll.features.long_context_options ? "yes" : "no (rebuild)"}` +
+      ` · GPU choice and every setting: ${dll.features.all_settings ? "yes" : "no (rebuild)"}` : "")
+    : `No engine build yet: run <code>build.bat</code>` + (r.build.nvcc ? "" : " (CUDA toolkit not found: set CUDA_PATH)") + ".";
+  for (const k of FILE_KEYS) {
+    const f = r.files[k], row = document.querySelector(`#fileForm [data-set="${k}"] .state`);
+    if (row) row.innerHTML = f.ok ? `<span class="okc">✓ found${f.size_mb ? ` · ${f.size_mb >= 1024 ? gb(f.size_mb) + " GB" : fmt(f.size_mb, 1) + " MB"}` : ""}</span>`
+      : `<span class="err">${esc(f.problem || "missing")}${f.path ? ": " + esc(f.path) : ""}</span>`;
+  }
+}
+$("filesSave").addEventListener("click", async () => {
+  const vals = {};
+  FILE_KEYS.forEach((k) => (vals[k] = form[k]));
+  try { config = Object.assign(config, await api("/api/config", { values: vals })); loadSetup(); poll(); }
+  catch (e) { alert("Not saved: " + e.message); }
+});
+$("findBtn").addEventListener("click", async () => {
+  const d = $("findDir").value.trim();
+  if (!d) return;
+  $("found").textContent = "Searching…";
+  try {
+    const r = await api("/api/find?dir=" + encodeURIComponent(d));
+    const btn = (k, p, extra) => `<button data-fill="${k}" data-p="${esc(p)}">${esc(S(k).label.split(" (")[0])} ← ${esc(p)}${extra || ""}</button>`;
+    let h = "";
+    for (const f of r.gguf) {
+      const nm = f.path.toLowerCase();
+      const k = /engram|ngram|per_layer|ple/.test(nm) ? "ngram" : "model";
+      if (k === "model" && /-0000[2-9]-of-/.test(nm)) continue;  // later shards are found from the first
+      h += btn(k, f.path, ` (${gb(f.size_mb)} GB)`);
+    }
+    for (const t of r.tokenizers) h += btn("tokenizer", t.path, t.template ? "" : " (no chat_template.jinja)");
+    $("found").innerHTML = h || "No GGUF files or tokenizer folders found (searched 3 levels deep).";
+  } catch (e) { $("found").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+});
+$("found").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fill]");
+  if (!b) return;
+  form[b.dataset.fill] = b.dataset.p;
+  const inp = document.querySelector(`#fileForm [data-k="${b.dataset.fill}"]`);
+  if (inp) inp.value = b.dataset.p;
+  b.style.borderColor = "var(--ok)";
+});
+
+// ---------------------------------------------------------------- markdown-lite for replies
+function inline(t) {
+  let h = esc(t);
+  h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/^(#{1,4}) (.*)$/gm, (m, a, b) => `<span class="h">${b}</span>`);
+  return h ? `<div class="txt">${h}</div>` : "";
+}
+function inlineSpan(t) {
+  return esc(t).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+}
+// Markdown tables (a header row, a |---| separator, then rows) become <table>; the rest goes through inline()
+function mdBlocks(p) {
+  const lines = p.split("\n"), out = [];
+  let buf = [];
+  const isRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+  const isSep = (l) => /^\s*\|?[\s:|-]*-{3,}[\s:|-]*$/.test(l);
+  const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  for (let i = 0; i < lines.length; i++) {
+    if (isRow(lines[i]) && i + 1 < lines.length && isSep(lines[i + 1])) {
+      if (buf.length) { out.push(inline(buf.join("\n").replace(/\n+$/, ""))); buf = []; }
+      let h = `<table class="mdt"><tr>${cells(lines[i]).map((c) => `<th>${inlineSpan(c)}</th>`).join("")}</tr>`;
+      i += 2;
+      while (i < lines.length && isRow(lines[i])) { h += `<tr>${cells(lines[i]).map((c) => `<td>${inlineSpan(c)}</td>`).join("")}</tr>`; i++; }
+      i--;
+      out.push(h + "</table>");
+    } else buf.push(lines[i]);
+  }
+  if (buf.length) out.push(inline(buf.join("\n").replace(/^\n+/, "")));
+  return out.join("");
+}
+function renderMd(src) {
+  return src.split("```").map((p, i) => {
+    if (i % 2 === 0) return mdBlocks(p.replace(/^\n+|\n+$/g, (m) => (m.length > 1 ? "\n" : "")));
+    const nl = p.indexOf("\n"), lang = nl >= 0 ? p.slice(0, nl).trim() : "", code = (nl >= 0 ? p.slice(nl + 1) : p).replace(/\n$/, "");
+    return `<pre class="code"><span class="lang">${esc(lang)}</span><code>${esc(code)}</code><button class="copy">copy</button></pre>`;
+  }).join("");
+}
+function renderAssistant(text) {
+  let think = "", rest = text;
+  const open = text.indexOf("<think>"), close = text.indexOf("</think>");
+  if (close >= 0) { think = text.slice(open >= 0 ? open + 7 : 0, close); rest = text.slice(close + 8); }
+  else if (open >= 0) { think = text.slice(open + 7); rest = ""; }
+  let h = "";
+  if (think.trim()) h += `<details class="think"${close < 0 ? " open" : ""}><summary>Thinking</summary>${inline(think.trim())}</details>`;
+  return h + renderMd(rest.replace(/^\s+/, ""));
+}
+document.addEventListener("click", (e) => {
+  if (e.target.classList.contains("copy")) {
+    navigator.clipboard.writeText(e.target.parentElement.querySelector("code").textContent);
+    e.target.textContent = "copied"; setTimeout(() => (e.target.textContent = "copy"), 1200);
+  }
+});
+
+// ---------------------------------------------------------------- chat
+function ready() { return st && st.engine === "ready"; }
+function updateButtons() {
+  $("send").textContent = busy && ctrl ? "Stop" : "Send";
+  $("send").disabled = busy ? !ctrl : !ready();
+  $("compare").disabled = busy || !ready() || !msgs.some((m) => m.role === "user");
+  $("cmpRun").disabled = busy || !ready();
+  $("newChat").disabled = busy;
+  document.querySelectorAll(".examples button").forEach((b) => (b.disabled = !ready() || busy));
+}
+function scrollDown(force) {
+  const c = $("chat");
+  if (force || c.scrollHeight - c.scrollTop - c.clientHeight < 140) c.scrollTop = c.scrollHeight;
+}
+function renderEmpty() {
+  $("log2").innerHTML = `<div class="empty"><h1>Try the model</h1>
+    <div>Load the engine on the left, pick a drafting mode, then ask something.</div>
+    <div class="examples">${EXAMPLES.map(([k, t]) => `<button data-p="${esc(t)}"><small>${k}</small>${esc(t)}</button>`).join("")}</div></div>`;
+  updateButtons();
+}
+$("log2").addEventListener("click", (e) => {
+  const b = e.target.closest(".examples button");
+  if (b && !b.disabled) { $("input").value = b.dataset.p; send(); }
+});
+function addMsg(role, content) {
+  if (!msgs.length) $("log2").innerHTML = "";
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = role === "user" ? `<div class="bubble">${esc(content)}</div>` : `<div class="body"></div><div class="stats"></div>`;
+  $("log2").appendChild(el);
+  const m = { role, content, el };
+  msgs.push(m);
+  return m;
+}
+function modeName(id) { return schema && schema.modes[id] ? schema.modes[id].label : id || "custom"; }
+function statsHtml(t, u, ttft) {
+  const d = t.drafting;
+  const parts = [`<span><b>${u.completion_tokens}</b> tokens</span>`, `<span><b>${fmt(t.predicted_per_second, 1)}</b> tok/s</span>`,
+    `<span>first token ${fmt(ttft, 0)} ms</span>`, `<span>prompt ${u.prompt_tokens} tok in ${fmt(t.prompt_ms, 0)} ms</span>`];
+  if (d) parts.push(`<span>${fmt(d.tokens_per_pass, 2)} tok/pass</span>`,
+    `<span>drafts kept ${d.drafts_kept == null ? "–" : fmt(100 * d.drafts_kept, 0) + "%"}</span>`);
+  parts.push(`<span>${esc(modeName(t.mode))}</span>`);
+  return parts.join("");
+}
+function requestBody(messages, maxTokens, stream) {
+  const b = { model: "qwen4-35b-a3b", messages, max_tokens: maxTokens, stream, temperature: 0 };
+  if ($("think").checked) b.chat_template_kwargs = { enable_thinking: true };
+  else { b.chat_template_kwargs = { enable_thinking: false }; b.reasoning_effort = "off"; }
+  return b;
+}
+async function send() {
+  if (busy) { if (ctrl) ctrl.abort(); return; }
+  const text = $("input").value.trim();
+  if (!text || !ready()) return;
+  $("input").value = ""; autosize();
+  addMsg("user", text);
+  const history = msgs.filter((m) => m.role === "user" || (m.role === "assistant" && m.content)).map((m) => ({ role: m.role, content: m.content }));
+  const a = addMsg("assistant", "");
+  const body = a.el.querySelector(".body"), stats = a.el.querySelector(".stats");
+  body.classList.add("cursor");
+  scrollDown(true);
+  busy = true; ctrl = new AbortController(); updateButtons(); renderModes();
+  const t0 = performance.now();
+  let tFirst = null, nTok = 0, final = null, lastPaint = 0;
+  try {
+    const r = await fetch("/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody(history, +$("maxTok").value || 1024, true)), signal: ctrl.signal });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && j.error.message) || r.statusText); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        const j = JSON.parse(data);
+        const c = j.choices && j.choices[0];
+        if (c && c.delta && c.delta.content) { if (tFirst === null) tFirst = performance.now(); a.content += c.delta.content; }
+        if (j.n_tokens) nTok = j.n_tokens;
+        if (j.usage) final = j;
+      }
+      const now = performance.now();
+      if (now - lastPaint > 50) {
+        lastPaint = now;
+        body.innerHTML = renderAssistant(a.content);
+        if (tFirst !== null && nTok > 1) stats.innerHTML = `<span class="live">${nTok} tokens · ${fmt(((nTok - 1) * 1000) / (now - tFirst), 0)} tok/s</span>`;
+        scrollDown();
+      }
+    }
+    body.innerHTML = renderAssistant(a.content);
+    if (final) stats.innerHTML = statsHtml(final.timings, final.usage, tFirst === null ? null : tFirst - t0);
+  } catch (err) {
+    body.innerHTML = renderAssistant(a.content);
+    stats.innerHTML = err.name === "AbortError" ? `<span>stopped · ${nTok} tokens</span>` : `<span class="err">${esc(err.message)}</span>`;
+  } finally {
+    body.classList.remove("cursor");
+    busy = false; ctrl = null; updateButtons(); renderModes(); scrollDown();
+    poll();
+  }
+}
+
+// ---------------------------------------------------------------- compare drafting modes (chat button and Tests page)
+async function compareModes(convo, out) {
+  if (busy || !ready()) return;
+  const maxTokens = Math.min(+$("maxTok").value || 512, 512);
+  const prev = st.status ? { drafts: st.status.spec, p_draft: st.status.p_draft, p_verify: st.status.p_verify, mode: st.status.mode } : null;
+  out.innerHTML = `<div class="note">Starting…</div>`;
+  busy = true; updateButtons(); renderModes();
+  const rows = [];
+  try {
+    for (const m of ["off", "draft1", "draft2", "confidence"]) {
+      out.innerHTML = `<div class="note">${esc(modeName(m))}: warming up…</div>`;
+      await api("/api/live", { mode: m });
+      await api("/v1/chat/completions", requestBody(convo, 48, false));  // captures this mode's CUDA graphs
+      out.innerHTML = `<div class="note">${esc(modeName(m))}: running…</div>`;
+      const r = await api("/v1/chat/completions", requestBody(convo, maxTokens, false));
+      rows.push({ m, t: r.timings, u: r.usage, text: r.choices[0].message.content });
+    }
+  } catch (err) {
+    out.innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  } finally {
+    try { if (prev) await api("/api/live", prev.mode ? { mode: prev.mode } : { drafts: prev.drafts, p_draft: prev.p_draft, p_verify: prev.p_verify }); }
+    catch (e) { /* the engine may be gone */ }
+    busy = false; updateButtons(); poll();
+  }
+  if (rows.length) {
+    const best = Math.max(...rows.map((r) => r.t.predicted_per_second));
+    const base = rows.find((r) => r.m === "off");
+    const sameText = rows.every((r) => r.text === rows[0].text);
+    out.innerHTML = `<table><tr><th>Mode</th><th>tok/s</th><th>vs no drafting</th><th>tok/pass</th><th>drafts kept</th></tr>` +
+      rows.map((r) => {
+        const d = r.t.drafting;
+        return `<tr class="${r.t.predicted_per_second === best ? "best" : ""}"><td>${esc(modeName(r.m))}</td>
+          <td>${fmt(r.t.predicted_per_second, 1)}</td>
+          <td>${base ? (r.t.predicted_per_second >= base.t.predicted_per_second ? "+" : "") + fmt(100 * (r.t.predicted_per_second / base.t.predicted_per_second - 1), 0) + "%" : "–"}</td>
+          <td>${d ? fmt(d.tokens_per_pass, 2) : "1.00"}</td><td>${d && d.drafts_kept != null ? fmt(100 * d.drafts_kept, 0) + "%" : "–"}</td></tr>`;
+      }).join("") + `</table><div class="note">${rows[0].u.completion_tokens} tokens each, after a short warm-up run per mode. ` +
+      (sameText ? "All four replies are identical." : `<span class="err">The replies differ between modes.</span>`) + `</div>`;
+  }
+}
+$("compare").addEventListener("click", () => {
+  const lastUser = msgs.map((m) => m.role).lastIndexOf("user");
+  const convo = msgs.slice(0, lastUser + 1).filter((m) => m.role === "user" || m.content).map((m) => ({ role: m.role, content: m.content }));
+  const el = document.createElement("div");
+  el.className = "msg";
+  el.innerHTML = `<div class="card"><h3>Comparing drafting modes on the last prompt</h3><div class="cmp"></div></div>`;
+  $("log2").appendChild(el); scrollDown(true);
+  compareModes(convo, el.querySelector(".cmp")).then(() => scrollDown(true));
+});
+
+$("send").addEventListener("click", send);
+const input = $("input");
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(240, input.scrollHeight) + "px"; }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } });
+$("newChat").addEventListener("click", () => { msgs = []; renderEmpty(); input.focus(); });
+
+// ---------------------------------------------------------------- start
+async function init() {
+  try {
+    [schema, config] = await Promise.all([api("/api/schema"), api("/api/config")]);
+  } catch (e) {
+    document.body.innerHTML = `<div class="page"><h1>modelator</h1><p class="err">The UI server did not answer: ${esc(e.message)}</p></div>`;
+    return;
+  }
+  form = Object.assign({}, config.values);
+  $("presetSel").innerHTML = Object.entries(schema.presets).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join("");
+  $("maxTok").value = form.max_tokens;
+  $("think").checked = !!form.thinking;
+  renderSettings();
+  renderEmpty();
+  if (config.error) alert("modelator.json could not be read: " + config.error);
+  await poll();
+  const filesOk = st && st.engine !== "ready" ? null : true;
+  if (!location.hash && filesOk === null && (!form.model || !form.ngram || !form.tokenizer)) location.hash = "setup";
+  route();
+}
+window.addEventListener("resize", () => { if (tab === "stats") pollStats(); });
+init();
+</script>
+</body>
+</html>

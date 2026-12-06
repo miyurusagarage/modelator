@@ -1,0 +1,33 @@
+# builds
+build/
+build_*/
+build_dev_log.txt
+*.obj
+*.exp
+*.lib
+*.pdb
+
+# local setup and runtime files
+modelator.json
+.work/
+.venv/
+__pycache__/
+*.pyc
+
+# working data of the original development machine (not part of the project)
+logs/
+runs/
+backup/
+ref/
+start-strata-qwen4.bat
+bench/filler.txt
+bench/strata_try.sh
+bench/llama_server.bat
+bench/results.jsonl
+bench/mtp/
+bench/kv8/
+bench/hot/*.txt
+bench/hot/*.log
+*.npz
+*.bin
+*.log

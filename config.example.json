@@ -1,0 +1,10 @@
+{
+  "settings": {
+    "model": "C:/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "ngram": "C:/models/qwen4/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+    "tokenizer": "C:/models/qwen4/tokenizer",
+    "engine_dll": "build/modelator.dll",
+    "engine_exe": "build/modelator.exe",
+    "ctx": 32768
+  }
+}
